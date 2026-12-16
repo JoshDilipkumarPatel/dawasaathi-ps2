@@ -719,7 +719,7 @@
           </thead>
           <tbody>
             <tr>
-              <td>Illegible handwriting (`650` vs `500`)</td>
+              <td>Illegible handwriting (<code>650</code> vs <code>500</code>)</td>
               <td><span class="pill pill--no">Silently guesses</span></td>
               <td class="col-hero"><span class="pill pill--yes">Blocks until crop confirmed</span></td>
               <td>Human-in-the-loop gate</td>
@@ -789,7 +789,7 @@
         <div class="card">
           <span class="badge">CATALOG</span>
           <h3 class="subheading">29,249 Product Records</h3>
-          <p class="muted">43 curated + 753 cross-checked + 28,453 single-source Indian packs + salt search (`searchGenericSalts`).</p>
+          <p class="muted">43 curated + 753 cross-checked + 28,453 single-source Indian packs + salt search (<code>searchGenericSalts</code>).</p>
         </div>
         <div class="card">
           <span class="badge">PATIENT CHECKS</span>
@@ -824,14 +824,14 @@
         </div>
       </div>
       <div class="arch-frame reveal" data-delay="2">
-        <iframe src="architecture.html?embed=1&amp;theme=dark" title="DawaSaathi Interactive Architecture Diagram" loading="lazy"></iframe>
+        <iframe src="architecture.html?embed=1&amp;theme=dark" title="DawaSaathi Interactive Architecture Diagram"></iframe>
       </div>
       <div class="grid-2 reveal" data-delay="3">
         <div class="card">
-          <p><strong>Offline Browser PWA:</strong> Tesseract.js OCR, PaddleOCR ONNX (`english.onnx`), and Piper Hindi male/female voice (`hi.onnx`, `hi-female.onnx`) run locally via `sw.js` cache.</p>
+          <p><strong>Offline Browser PWA:</strong> Tesseract.js OCR, PaddleOCR ONNX (<code>english.onnx</code>), and Piper Hindi male/female voice (<code>hi.onnx</code>, <code>hi-female.onnx</code>) run locally via <code>sw.js</code> cache.</p>
         </div>
         <div class="card card--accent">
-          <p><strong>Zero-Knowledge Sharing:</strong> `stripPhotos()` drops images locally; WebCrypto AES-GCM encrypts snapshots (`&lt;= 180 KB`) with the `#key` held only in the URL fragment.</p>
+          <p><strong>Zero-Knowledge Sharing:</strong> <code>stripPhotos()</code> drops images locally; WebCrypto AES-GCM encrypts snapshots (<code>&lt;= 180 KB</code>) with the <code>#key</code> held only in the URL fragment.</p>
         </div>
       </div>
     </div>
@@ -860,11 +860,11 @@
         <div class="card">
           <span class="badge">SSRF &amp; UTF-8</span>
           <h3 class="subheading">Server Guards</h3>
-          <p class="muted">`isSafePublicUrl()` + `redirect: 'error'` + bounded streams + `Buffer.concat` UTF-8 Devanagari body parsing.</p>
+          <p class="muted"><code>isSafePublicUrl()</code> + <code>redirect: 'error'</code> + bounded streams + <code>Buffer.concat</code> UTF-8 Devanagari body parsing.</p>
         </div>
       </div>
       <div class="card reveal" data-delay="3">
-        <p><strong>Schedule Safety Logic:</strong> Pre-alarms fire 30 min early, follow-ups push at/after slot time, doses &gt; 1 hr early are blocked, and midnight rollover archives 30 days of history (`archiveDay` + JSON backup).</p>
+        <p><strong>Schedule Safety Logic:</strong> Pre-alarms fire 30 min early, follow-ups push at/after slot time, doses &gt; 1 hr early are blocked, and midnight rollover archives 30 days of history (<code>archiveDay</code> + JSON backup).</p>
       </div>
     </div>
   </section>
@@ -881,7 +881,7 @@
       <div class="grid-3 reveal" data-delay="2">
         <div class="card card--accent">
           <h3 class="subheading">Supported Today</h3>
-          <p class="muted">Fixed daily adult oral tablets and capsules (`1×–4×/day`), half-tablets, food timing, finite course end-dates.</p>
+          <p class="muted">Fixed daily adult oral tablets and capsules (<code>1×–4×/day</code>), half-tablets, food timing, finite course end-dates.</p>
         </div>
         <div class="card">
           <h3 class="subheading">Excluded by Design</h3>
@@ -907,7 +907,7 @@
       <ul class="bullet-list reveal" data-delay="2">
         <li><span class="idx">01</span><span><strong>Initial Wedge:</strong> Adult children setting up chronic prescriptions and remote missed-dose alerts for elderly parents.</span></li>
         <li><span class="idx">02</span><span><strong>Distribution Channel:</strong> Diagnostic labs and pharmacies attaching a 1-tap care setup QR alongside printed reports and medicine bags.</span></li>
-        <li><span class="idx">03</span><span><strong>Next Milestones:</strong> 24/7 cloud HTTPS hosting (`HOST=0.0.0.0`), clinician usability trials, regional voices (Marathi/Tamil/Bengali), and ABDM export.</span></li>
+        <li><span class="idx">03</span><span><strong>Next Milestones:</strong> 24/7 cloud HTTPS hosting (<code>HOST=0.0.0.0</code>), clinician usability trials, regional voices (Marathi/Tamil/Bengali), and ABDM export.</span></li>
       </ul>
       <div class="tag-row reveal" data-delay="3">
         <a class="badge" href="https://dawasaathi-ps2.vercel.app/" target="_blank" rel="noreferrer" style="text-decoration:none;">Live: dawasaathi-ps2.vercel.app ↗</a>
