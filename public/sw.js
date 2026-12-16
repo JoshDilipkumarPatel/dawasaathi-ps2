@@ -1,5 +1,5 @@
-const CACHE = 'dawasaathi-offline-v1'
-const HEAVY_ASSETS = /\/(?:ocr\/|voice\/|data\/|assets\/)/
+const CACHE = 'dawasaathi-offline-v2'
+const HEAVY_ASSETS = /\/(?:ocr\/|voice\/|handwriting\/|assets\/)/
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { get, set as store } from 'idb-keyval'
 import {
@@ -23,7 +23,6 @@ import {
 import { Lookup } from './Lookup'
 import {
   Language,
-  useT,
   AlarmModal,
   AlertCard,
   Modal,
@@ -31,8 +30,6 @@ import {
   Report,
   Schedule,
   SafetyNote,
-  activeReminders,
-  chime,
 } from './ui'
 import { Review } from './Review'
 import { Strip, type StripScan } from './Strip'
@@ -40,10 +37,11 @@ import { ProfileFields } from './ProfileFields'
 import { Prescriptions, PrescriptionDetail, Doctors, LabReports } from './Prescriptions'
 import { Caregiver, Remote, SharePanel } from './Caregiver'
 import { useSharing } from './useSharing'
+import { useAlarms } from './useAlarms'
 import { checkReportAlignmentRemote } from './ocr'
 import {
   archiveDay,
-  clock,
+  blankProfile,
   dayLabel,
   demo,
   istMinutes,
@@ -52,6 +50,7 @@ import {
   sexLabel,
   snapshot,
   today,
+  validateBackup,
   type Log,
   type Page,
   type Prescription,
@@ -75,18 +74,6 @@ const wordmark = (
     </span>
   </span>
 )
-
-const blankProfile: Profile = {
-  name: '',
-  age: 0,
-  sex: undefined,
-  city: '',
-  country: 'IN',
-  kidney: false,
-  liver: false,
-  pregnant: false,
-  conditions: [],
-}
 
 type Stored = { patient: RecordSet; share?: Share; signedIn?: boolean }
 type Panel = 'lookup' | 'add' | 'add-report' | 'strip' | 'report' | 'profile' | 'detail' | 'edit' | 'reset'
@@ -112,23 +99,26 @@ function App({ initial }: { initial: Stored }) {
   const [profile, update] = useState(patient.profile)
   const data = useMemo(() => snapshot(patient), [patient])
   const [saveError, warn] = useState(false)
+  const [backupError, setBackupError] = useState(false)
   const [revokeError, setRevokeError] = useState(false)
-  const [alarms, setAlarms] = useState(() => {
-    try {
-      return localStorage.getItem('alarms') === '1'
-    } catch {
-      return false
-    }
-  })
-  const [now, setNow] = useState(() => new Date())
-  const [silenced, setSilenced] = useState<Record<string, number>>({})
-  const alerted = useRef(new Set<string>())
+  const [visionProvider, setVisionProvider] = useState('')
   const plan = useMemo(() => schedule(data), [data])
-  const activeDue = useMemo(
-    () => (alarms ? activeReminders(data, now, silenced).filter((g) => g.stage === 'due') : []),
-    [alarms, data, now, silenced],
+  const { alarms, now, silenced, activeDue, snoozeAlarm, dismissAlarm, toggleAlarms } = useAlarms(
+    data,
+    hi,
+    t,
+    !!panel,
+    !!sharePath,
+    change,
   )
   const { share, working, offline, toggleShare } = useSharing(initial.share, data)
+  useEffect(() => {
+    if (sharePath) return
+    fetch('/api/read')
+      .then((res) => res.json())
+      .then((v) => setVisionProvider(v.provider || ''))
+      .catch(() => {})
+  }, [])
   const tabs: [Page, string, typeof LayoutGrid][] = [
     ['overview', t('Overview', 'सारांश'), LayoutGrid],
     ['prescriptions', t('Prescriptions', 'पर्चे'), Files],
@@ -180,31 +170,6 @@ function App({ initial }: { initial: Stored }) {
       }
     })
   }
-  function snoozeAlarm(alertKey: string) {
-    alerted.current.delete(alertKey)
-    setSilenced((s) => ({ ...s, [alertKey]: now.getTime() + 10 * 60_000 }))
-  }
-  function dismissAlarm(alertKey: string) {
-    setSilenced((s) => ({ ...s, [alertKey]: Number.MAX_SAFE_INTEGER }))
-  }
-  function toggleAlarms() {
-    const next = !alarms
-    setAlarms(next)
-    try {
-      localStorage.setItem('alarms', next ? '1' : '0')
-    } catch {
-      // Reminder preference still works for this session when storage is blocked.
-    }
-    if (next) {
-      chime(activeReminders(data, now, silenced).some((g) => g.stage === 'due'))
-      try {
-        if (typeof Notification !== 'undefined' && Notification.permission === 'default')
-          void Notification.requestPermission()
-      } catch {
-        // Ignore Notification errors on restricted browsers.
-      }
-    }
-  }
   useEffect(() => {
     document.documentElement.lang = hi ? 'hi' : 'en'
     try {
@@ -226,60 +191,23 @@ function App({ initial }: { initial: Stored }) {
     }
     void save()
   }, [patient, share, signedIn])
-  useEffect(() => {
-    if (sharePath) return
-    function roll() {
-      const current = new Date()
-      const day = today(current)
-      setNow(current)
-      change((s) => (s.day === day ? s : archiveDay(s, day)))
-    }
-    const timer = setInterval(roll, 15000)
-    window.addEventListener('focus', roll)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('focus', roll)
-    }
-  }, [])
-  useEffect(() => {
-    if (sharePath || !alarms) return
-    let rang = false
-    for (const g of activeReminders(data, now, silenced)) {
-      const alertKey = data.day + '@' + g.time + ':' + g.stage
-      if (alerted.current.has(alertKey)) continue
-      alerted.current.add(alertKey)
-      if (!rang) {
-        rang = true
-        chime(g.stage === 'due')
-      }
-      try {
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          const names = g.items.map(({ m }) => (hi ? m.brand.hindi || m.brand.name : m.brand.name)).join(', ')
-          const title =
-            g.stage === 'pre'
-              ? t('Medicine in ' + g.minutesLeft + ' min', g.minutesLeft + ' मिनट में दवा का समय')
-              : t('Medicine alarm', 'दवा का अलार्म')
-          new Notification(title, {
-            body: clock(g.time) + ' · ' + names,
-            tag: alertKey,
-          })
-        }
-      } catch {
-        // Ignore Notification errors on restricted environments.
-      }
-    }
-  }, [alarms, data, now, silenced, hi])
-  useEffect(() => {
-    if (sharePath || !alarms || panel || !activeDue.length) return
-    const ring = setInterval(() => chime(true), 3500)
-    return () => clearInterval(ring)
-  }, [alarms, panel, activeDue.length])
   const alignKey = useMemo(() => {
     if (sharePath || patient.demo || !data.medicines.length || !(patient.reports?.length ?? 0)) return ''
     const medSig = data.medicines.map((m) => m.brand.name + ':' + m.brand.salts.map((s) => s.name).join(',')).join('|')
-    const repSig = (patient.reports ?? []).map((r) => [r.id, r.reportDate || '', ...r.conditions].join(',')).join('|')
-    return medSig + '::' + repSig + '::' + (patient.profile.conditions ?? []).join(',')
-  }, [patient.demo, patient.reports, patient.profile.conditions, data.medicines])
+    const repSig = (patient.reports ?? [])
+      .map((r) => [r.id, r.reportDate || '', r.kidney ? 'K' : '', r.liver ? 'L' : '', r.pregnant ? 'P' : '', ...r.conditions].join(','))
+      .join('|')
+    const profFlags = [patient.profile.kidney ? 'K' : '', patient.profile.liver ? 'L' : '', patient.profile.pregnant ? 'P' : ''].join('')
+    return medSig + '::' + repSig + '::' + profFlags + '::' + (patient.profile.conditions ?? []).join(',')
+  }, [
+    patient.demo,
+    patient.reports,
+    patient.profile.conditions,
+    patient.profile.kidney,
+    patient.profile.liver,
+    patient.profile.pregnant,
+    data.medicines,
+  ])
   useEffect(() => {
     if (!alignKey) {
       if (!patient.demo && patient.alignmentFindings?.length) {
@@ -301,6 +229,7 @@ function App({ initial }: { initial: Stored }) {
     }
   }, [alignKey])
   async function replace(next: RecordSet, nextPanel?: Panel, nextSignedIn = true) {
+    let nextShare = share
     if (
       share &&
       (!next.prescriptions.some((p) => patient.prescriptions.some((r) => r.id === p.id)) ||
@@ -309,13 +238,14 @@ function App({ initial }: { initial: Stored }) {
     ) {
       try {
         await toggleShare()
+        nextShare = undefined
       } catch {
         setRevokeError(true)
         return
       }
     }
     try {
-      await store(storage, { patient: next, share, signedIn: nextSignedIn })
+      await store(storage, { patient: next, share: nextShare, signedIn: nextSignedIn })
     } catch {
       // useEffect below surfaces the storage warning banner.
     }
@@ -444,62 +374,49 @@ function App({ initial }: { initial: Stored }) {
               }}
             >
               <ProfileFields profile={loginDraft} set={setLoginDraft} compact />
-              {(!loginDraft.name.trim() ||
-                !loginDraft.sex ||
-                !Number.isInteger(loginDraft.age) ||
-                loginDraft.age < 1 ||
-                loginDraft.age > 125) && (
-                <p className="muted" role="note">
-                  {t(
-                    'Enter Name, Age (1–125), and Sex marked with * to continue.',
-                    'आगे बढ़ने के लिए * से चिह्नित नाम, उम्र (1–125) और लिंग भरें।',
-                  )}
-                </p>
-              )}
-              <div className="modal-foot">
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={
-                    !loginDraft.name.trim() ||
-                    !loginDraft.sex ||
-                    !Number.isInteger(loginDraft.age) ||
-                    loginDraft.age < 1 ||
-                    loginDraft.age > 125
-                  }
-                  onClick={() => signIn(loginDraft, undefined)}
-                >
-                  {t('Continue to dashboard', 'डैशबोर्ड खोलें')}
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={
-                    !loginDraft.name.trim() ||
-                    !loginDraft.sex ||
-                    !Number.isInteger(loginDraft.age) ||
-                    loginDraft.age < 1 ||
-                    loginDraft.age > 125
-                  }
-                  onClick={() => signIn(loginDraft, 'add-report')}
-                >
-                  <Plus size={18} />
-                  {t('Sign in & add lab report', 'लॉगिन करें और रिपोर्ट जोड़ें')}
-                </button>
-                <button
-                  className="primary"
-                  disabled={
-                    !loginDraft.name.trim() ||
-                    !loginDraft.sex ||
-                    !Number.isInteger(loginDraft.age) ||
-                    loginDraft.age < 1 ||
-                    loginDraft.age > 125
-                  }
-                >
-                  <Plus size={18} />
-                  {t('Sign in & add prescriptions', 'लॉगिन करें और पर्चे जोड़ें')}
-                </button>
-              </div>
+              {(() => {
+                const loginInvalid =
+                  !loginDraft.name.trim() ||
+                  !loginDraft.sex ||
+                  !Number.isInteger(loginDraft.age) ||
+                  loginDraft.age < 1 ||
+                  loginDraft.age > 125
+                return (
+                  <>
+                    {loginInvalid && (
+                      <p className="muted" role="note">
+                        {t(
+                          'Enter Name, Age (1–125), and Sex marked with * to continue.',
+                          'आगे बढ़ने के लिए * से चिह्नित नाम, उम्र (1–125) और लिंग भरें।',
+                        )}
+                      </p>
+                    )}
+                    <div className="modal-foot">
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={loginInvalid}
+                        onClick={() => signIn(loginDraft, undefined)}
+                      >
+                        {t('Continue to dashboard', 'डैशबोर्ड खोलें')}
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={loginInvalid}
+                        onClick={() => signIn(loginDraft, 'add-report')}
+                      >
+                        <Plus size={18} />
+                        {t('Sign in & add lab report', 'लॉगिन करें और रिपोर्ट जोड़ें')}
+                      </button>
+                      <button className="primary" disabled={loginInvalid}>
+                        <Plus size={18} />
+                        {t('Sign in & add prescriptions', 'लॉगिन करें और पर्चे जोड़ें')}
+                      </button>
+                    </div>
+                  </>
+                )
+              })()}
             </form>
           </section>
           <section className="card spread sample-bar">
@@ -875,12 +792,16 @@ function App({ initial }: { initial: Stored }) {
                           e.target.value = ''
                           if (!file) return
                           try {
-                            const parsed = JSON.parse(await file.text()) as RecordSet
-                            if (!parsed?.profile?.name || !Array.isArray(parsed.prescriptions)) return
-                            update(parsed.profile)
-                            void replace(archiveDay({ ...parsed, demo: false }, today()), undefined, true)
+                            const validated = validateBackup(JSON.parse(await file.text()))
+                            if (!validated) {
+                              setBackupError(true)
+                              return
+                            }
+                            setBackupError(false)
+                            update(validated.profile)
+                            void replace(archiveDay(validated, today()), undefined, true)
                           } catch {
-                            // Ignore malformed backup file cleanly
+                            setBackupError(true)
                           }
                         }}
                       />
@@ -889,6 +810,11 @@ function App({ initial }: { initial: Stored }) {
                       {t('Clear & reset', 'हटाएँ और रीसेट करें')}
                     </button>
                   </div>
+                  {backupError && (
+                    <p role="alert">
+                      {t('Invalid backup file. Records were not changed.', 'बैकअप फ़ाइल अमान्य है। रिकॉर्ड नहीं बदले गए।')}
+                    </p>
+                  )}
                 </div>
                 <div className="modal-foot">
                   <button type="button" className="secondary" onClick={close}>
@@ -946,13 +872,20 @@ function App({ initial }: { initial: Stored }) {
             <Report data={data} focus={focus} onToggleApprove={toggleApproveMedicine} close={close} />
           )}
           {panel === 'add' && (
-            <Review current={patient} initialScan={pendingScan} close={close} save={replace} />
+            <Review
+              current={patient}
+              initialScan={pendingScan}
+              provider={visionProvider}
+              close={close}
+              save={replace}
+            />
           )}
           {panel === 'add-report' && (
             <Review
               current={patient}
               mode="report"
               initialScan={pendingScan}
+              provider={visionProvider}
               close={close}
               save={replace}
             />
@@ -961,6 +894,7 @@ function App({ initial }: { initial: Stored }) {
           {panel === 'strip' && (
             <Strip
               data={data}
+              provider={visionProvider}
               close={close}
               onSortPrescription={(scan) => {
                 setPendingScan(scan)

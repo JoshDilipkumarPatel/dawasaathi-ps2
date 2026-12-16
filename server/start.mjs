@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { rename, writeFile } from 'node:fs/promises'
 import { resolve, extname, sep } from 'node:path'
 import { readVision, visionEnabled } from './vision.mjs'
 import { checkAlignmentOnline, lookupHospitalPhone, lookupMedicineOnline } from './lookup.mjs'
@@ -21,16 +22,34 @@ if (vaultFile && existsSync(vaultFile)) {
     // Ignore corrupt vault file on boot
   }
 }
+let vaultWriting = false
+let vaultDirty = false
 const persistVault = () => {
   if (!vaultFile) return
-  try {
-    writeFileSync(vaultFile, JSON.stringify(Object.fromEntries(vault)), 'utf8')
-  } catch {
-    // Non-fatal persistence error
+  if (vaultWriting) {
+    vaultDirty = true
+    return
   }
+  vaultWriting = true
+  const tmp = vaultFile + '.tmp'
+  const data = JSON.stringify(Object.fromEntries(vault))
+  void writeFile(tmp, data, 'utf8')
+    .then(() => rename(tmp, vaultFile))
+    .catch(() => {
+      // Non-fatal persistence error
+    })
+    .finally(() => {
+      vaultWriting = false
+      if (vaultDirty) {
+        vaultDirty = false
+        persistVault()
+      }
+    })
 }
 const ttl = 86400000
 let busy = false
+let lookupInFlight = 0
+const maxLookupInFlight = 4
 const purge = () => {
   const now = Date.now()
   let changed = false
@@ -88,31 +107,25 @@ async function api(req, res, path) {
       busy = false
     }
   }
-  if (path === '/api/medicine-lookup') {
+  if (path === '/api/medicine-lookup' || path === '/api/hospital-phone' || path === '/api/check-alignment') {
     if (req.method !== 'POST') return send(405)
+    if (lookupInFlight >= maxLookupInFlight) return send(429)
+    lookupInFlight++
     try {
-      const { query } = await body(req, 4096)
-      return send(200, { results: await lookupMedicineOnline(query) })
-    } catch {
-      return send(400)
-    }
-  }
-  if (path === '/api/hospital-phone') {
-    if (req.method !== 'POST') return send(405)
-    try {
-      const { hospital, doctor, city } = await body(req, 4096)
-      return send(200, await lookupHospitalPhone({ hospital, doctor, city }))
-    } catch {
-      return send(400)
-    }
-  }
-  if (path === '/api/check-alignment') {
-    if (req.method !== 'POST') return send(405)
-    try {
+      if (path === '/api/medicine-lookup') {
+        const { query } = await body(req, 4096)
+        return send(200, { results: await lookupMedicineOnline(query) })
+      }
+      if (path === '/api/hospital-phone') {
+        const { hospital, doctor, city } = await body(req, 4096)
+        return send(200, await lookupHospitalPhone({ hospital, doctor, city }))
+      }
       const payload = await body(req, 16384)
       return send(200, { findings: await checkAlignmentOnline(payload) })
     } catch {
       return send(400)
+    } finally {
+      lookupInFlight--
     }
   }
   // The share reader only has an identifier and a decryption key. Updates

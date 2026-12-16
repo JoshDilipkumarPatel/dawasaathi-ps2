@@ -252,6 +252,7 @@ export async function lookupHospitalPhone({ hospital = '', doctor = '', city = '
     }
     // Fallback to labeled phone numbers inside search snippets if site blocks bots.
     for (const hit of hits) {
+      if (!(await isSafePublicUrl(hit.url, resolveDns))) continue
       const phone = extractBestPhone(`${hit.title} ${hit.snippet}`)
       if (phone) return { phone, website: hit.url }
     }
@@ -266,18 +267,20 @@ export async function checkAlignmentOnline(
   fetchFn = fetch,
   resolveDns = dnsLookup,
 ) {
-  const reportLow = `${reportSummary} ${conditions.join(' ')}`.toLowerCase()
+  const medList = Array.isArray(medicines) ? medicines : []
+  const saltList = Array.isArray(salts) ? salts : []
+  const condList = Array.isArray(conditions) ? conditions : []
+  const reportLow = `${String(reportSummary || '')} ${condList.join(' ')}`.toLowerCase()
   const hasKidney = /\b(?:kidney|renal|dialysis|haemodialysis|hemodialysis|creatinine|egfr|ckd|esrd)\b/i.test(reportLow)
   const hasLiver = /\b(?:liver|hepatic|sgpt|sgot|bilirubin|cirrhosis|jaundice)\b/i.test(reportLow)
   const hasPreg = /\b(?:pregnan|antenatal|obstetric|fetal|trimester|gestational)\b/i.test(reportLow)
   if (!hasKidney && !hasLiver && !hasPreg) return []
 
-  const uniqueSalts = [...new Set(salts.map((s) => String(s).trim()).filter((s) => s.length >= 3))].slice(0, 4)
+  const uniqueSalts = [...new Set(saltList.map((s) => String(s).trim()).filter((s) => s.length >= 3))].slice(0, 4)
   const findings = []
 
   await Promise.all(
     uniqueSalts.map(async (salt) => {
-      let indication = ''
       let warnText = ''
       let source = ''
       try {
@@ -285,7 +288,6 @@ export async function checkAlignmentOnline(
         const raw = await fetchLimited(fdaUrl, fetchFn, 160_000, 3200)
         const doc = JSON.parse(raw)?.results?.[0]
         if (doc) {
-          indication = (doc.indications_and_usage?.[0] || '').slice(0, 260)
           warnText = [
             doc.contraindications?.[0] || '',
             doc.boxed_warning?.[0] || '',
@@ -341,14 +343,14 @@ export async function checkAlignmentOnline(
       }
       if (!hitsWarn.length) return
 
-      const involvedIds = medicines
-        .filter((m) => (m.salts || []).some((x) => x.toLowerCase() === salt.toLowerCase()))
+      const involvedIds = medList
+        .filter((m) => Array.isArray(m?.salts) && m.salts.some((x) => String(x).toLowerCase() === salt.toLowerCase()))
         .map((m) => m.id)
       findings.push({
         id: 'online-align-' + salt.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         kind: 'profile',
         severity: 'high',
-        medicineIds: involvedIds.length ? involvedIds : medicines.map((m) => m.id),
+        medicineIds: involvedIds.length ? involvedIds : medList.map((m) => m?.id).filter(Boolean),
         source: source || 'https://open.fda.gov/',
         title: `Prescription and report may not align (${salt})`,
         titleHi: `पर्चा और रिपोर्ट मेल नहीं खा सकते (${salt})`,

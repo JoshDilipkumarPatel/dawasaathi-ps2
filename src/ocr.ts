@@ -436,8 +436,9 @@ export function analyzeReport(lines: { text: string }[], force = false): ReportI
 
     if (/\b(?:s\.?g\.?p\.?t|alt|s\.?g\.?o\.?t|ast|bilirubin)\b/i.test(text)) {
       domains.add('liver')
-      const val = firstDecimal(text, 2, 3000)
-      const upper = /\bbilirubin\b/i.test(text) ? 1.5 : 45
+      const isBili = /\bbilirubin\b/i.test(text)
+      const val = firstDecimal(text, isBili ? 0.1 : 2, 3000)
+      const upper = isBili ? 1.5 : 45
       if ((val !== undefined && val > upper) || /\b(?:high|elevated|abnormal)\b/i.test(text)) {
         liver = true
         addCondition('Elevated SGPT / Liver function')

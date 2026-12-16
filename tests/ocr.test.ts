@@ -253,4 +253,9 @@ test('classifies lab reports and extracts liver/kidney condition insights withou
   assert.equal(forced.pregnant, true)
   assert.ok(forced.conditions.includes('Fatty liver'))
   assert.ok(forced.conditions.includes('Pregnancy / Antenatal care'))
+
+  const highBili = analyzeReport([{ text: 'Total Bilirubin : 1.8 mg/dL (0.2 - 1.2)' }], true)
+  assert.equal(highBili.liver, true)
+  const normalBili = analyzeReport([{ text: 'Total Bilirubin : 0.8 mg/dL (Ref 0.2 - 2.0)' }], true)
+  assert.equal(normalBili.liver, false)
 })

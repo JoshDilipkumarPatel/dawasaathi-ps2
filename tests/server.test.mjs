@@ -233,4 +233,66 @@ test('online medicine and hospital lookups validate URLs and parse results safel
   const [chunkedRes] = await once(chunked, 'response')
   chunkedRes.resume()
   assert.equal(chunkedRes.statusCode, 200)
+
+  // Verify snippet fallback refuses non-public / unsafe website URLs.
+  const unsafeHosp = await lookupHospitalPhone(
+    { hospital: 'Bad Clinic' },
+    async () =>
+      new Response(
+        '<a class="result__a" href="javascript:alert(1)">Bad Clinic</a><div class="result__snippet">Phone: +91 98000 00199</div>',
+      ),
+    publicDns,
+  )
+  assert.deepEqual(unsafeHosp, {})
+})
+
+test('VAULT_FILE persists active shares across server restart and drops expired entries', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = mkdtempSync(join(tmpdir(), 'dawasaathi-vault-'))
+  const vf = join(dir, 'vault.json')
+  const spawnVault = async () => {
+    const child = spawn(process.execPath, ['server/start.mjs'], {
+      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', VAULT_FILE: vf, VISION_API_KEY: '', VISION_MODEL: '' },
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    })
+    const lines = createInterface({ input: child.stdout })
+    const [line] = await once(lines, 'line', { signal: AbortSignal.timeout(10000) })
+    lines.close()
+    const base = new URL(line.split(' ').at(-1))
+    return { child, base }
+  }
+  const stop = async (child) => {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const exit = once(child, 'exit')
+      child.kill()
+      await exit
+    }
+  }
+  let p1, p2
+  try {
+    writeFileSync(vf, JSON.stringify({ ['0'.repeat(64)]: { payload: 'YWJj', expiry: Date.now() - 1000 } }), 'utf8')
+    p1 = await spawnVault()
+    const keys = await startShare()
+    const put = await fetchHTTP(new URL('/api/share/' + keys.id, p1.base), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keys.writer },
+      body: JSON.stringify({ payload: 'YWJj' }),
+    })
+    assert.equal(put.status, 200)
+    await new Promise((r) => setTimeout(r, 120))
+    await stop(p1.child)
+
+    p2 = await spawnVault()
+    assert.equal((await fetchHTTP(new URL('/api/share/' + '0'.repeat(64), p2.base))).status, 404)
+    const got = await fetchHTTP(new URL('/api/share/' + keys.id, p2.base))
+    assert.equal(got.status, 200)
+    assert.equal((await got.json()).payload, 'YWJj')
+  } finally {
+    await stop(p1?.child)
+    await stop(p2?.child)
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -19,11 +19,13 @@ export type StripScan = {
 
 export function Strip({
   data,
+  provider: initialProvider,
   close,
   onSortPrescription,
   onAddMedicine,
 }: {
   data: Snapshot
+  provider?: string
   close: () => void
   onSortPrescription: (scan: StripScan) => void
   onAddMedicine: (item: { brand: Brand; dose: number; times: string[]; note: string; photo?: string }) => void
@@ -40,18 +42,22 @@ export function Strip({
     [searchTerm, setSearchTerm] = useState(''),
     [webResults, setWebResults] = useState<Brand[]>([]),
     [searchingWeb, setSearchingWeb] = useState(false),
-    [provider, setProvider] = useState(''),
+    [provider, setProvider] = useState(initialProvider ?? ''),
     [remote, consent] = useState(false),
     [dose, setDose] = useState('1'),
     [times, setTimes] = useState<string[]>([]),
     [note, setNote] = useState('')
 
   useEffect(() => {
+    if (initialProvider !== undefined) {
+      setProvider(initialProvider)
+      return
+    }
     fetch('/api/read')
       .then((res) => res.json())
       .then((v) => setProvider(v.provider || ''))
       .catch(() => {})
-  }, [])
+  }, [initialProvider])
 
   const searchResults = useBrandSearch(searchTerm)
 

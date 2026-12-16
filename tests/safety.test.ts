@@ -255,6 +255,12 @@ test('drug allergies and condition-linked rules flag dangerous prescriptions cle
   const penicillin = rules([med('Augmentin 625 Duo')], { allergies: ['Penicillin'] })
   assert.ok(penicillin.includes('allergy-penicillin'))
 
+  const synonymAllergies = rules([med('Dolo 650'), med('Augmentin 625 Duo')], {
+    allergies: ['Acetaminophen', 'Amoxycillin'],
+  })
+  assert.ok(synonymAllergies.includes('allergy-paracetamol'))
+  assert.ok(synonymAllergies.includes('allergy-amoxicillin'))
+
   const ulcer = rules([med('Combiflam')], { conditions: ['Gastric ulcer'] })
   assert.ok(ulcer.includes('condition-ulcer-nsaid'))
 

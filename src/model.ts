@@ -39,6 +39,44 @@ export type Snapshot = {
 }
 export type Page = 'overview' | 'prescriptions' | 'schedule' | 'caregiver'
 export type Translate = (en: string, hi: string) => string
+export const blankProfile: Profile = {
+  name: '',
+  age: 0,
+  sex: undefined,
+  city: '',
+  country: 'IN',
+  kidney: false,
+  liver: false,
+  pregnant: false,
+  conditions: [],
+}
+export function validateBackup(raw: unknown): RecordSet | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const p = r.profile as Record<string, unknown> | undefined
+  if (!p || typeof p.name !== 'string' || !p.name.trim() || !Array.isArray(r.prescriptions)) return null
+  for (const rx of r.prescriptions) {
+    if (!rx || typeof rx !== 'object' || !Array.isArray((rx as Record<string, unknown>).medicines)) return null
+    for (const m of (rx as { medicines: unknown[] }).medicines) {
+      if (!m || typeof m !== 'object') return null
+      const med = m as Record<string, unknown>
+      const b = med.brand as Record<string, unknown> | undefined
+      if (
+        !b ||
+        typeof b.name !== 'string' ||
+        !Array.isArray(b.salts) ||
+        !Array.isArray(med.times) ||
+        typeof med.dose !== 'number' ||
+        !Number.isFinite(med.dose) ||
+        med.dose <= 0
+      )
+        return null
+    }
+  }
+  const day = typeof r.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : today()
+  const log = r.log && typeof r.log === 'object' && !Array.isArray(r.log) ? (r.log as Log) : {}
+  return { ...(r as RecordSet), day, log, demo: false }
+}
 export function today(now = new Date()) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(now)
 }

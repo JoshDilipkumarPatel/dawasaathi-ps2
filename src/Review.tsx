@@ -2,24 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, FileImage, FileText, Plus, ScanLine, X, ZoomIn, ChevronLeft } from 'lucide-react'
 import { analyzeReport, lookupHospitalPhoneRemote, readPrescriptionPages, parseLine, type ReportInsights } from './ocr'
 import type { LabReport, Medicine, Profile } from './types'
-import { demo, istMinutes, saltLabel, today, type Prescription, type RecordSet } from './model'
+import { blankProfile, demo, istMinutes, saltLabel, today, type Prescription, type RecordSet } from './model'
 import { Modal, useT } from './ui'
 import { photo, PhotoButtons, samplePhoto } from './photos'
 import { addConditionLabel, ChipField, ProfileFields } from './ProfileFields'
 import { MedicineLine, draft, valid, toBrand, type Draft } from './MedicineLine'
 import type { StripScan } from './Strip'
 
-const blankProfile: Profile = {
-  name: '',
-  age: 0,
-  sex: undefined,
-  city: '',
-  country: 'IN',
-  liver: false,
-  kidney: false,
-  pregnant: false,
-  conditions: [],
-}
 type PageDraft = {
   id: string
   kind: 'rx' | 'medicine' | 'report'
@@ -76,6 +65,7 @@ export function Review({
   editing,
   initialScan,
   mode = 'rx',
+  provider: initialProvider,
   close,
   save,
 }: {
@@ -83,6 +73,7 @@ export function Review({
   editing?: Prescription
   initialScan?: StripScan
   mode?: 'rx' | 'report'
+  provider?: string
   close: () => void
   save: (s: RecordSet) => void
 }) {
@@ -123,16 +114,20 @@ export function Review({
   const [busy, progress] = useState(''),
     [error, fail] = useState(''),
     [zoom, enlarge] = useState('')
-  const [provider, setProvider] = useState(''),
+  const [provider, setProvider] = useState(initialProvider ?? ''),
     [remote, consent] = useState(false)
   const [removed, undo] = useState<Draft[]>([]),
     [append, addMode] = useState(() => !current.demo && current.prescriptions.length > 0)
   useEffect(() => {
+    if (initialProvider !== undefined) {
+      setProvider(initialProvider)
+      return
+    }
     fetch('/api/read')
       .then((res) => res.json())
       .then((v) => setProvider(v.provider || ''))
       .catch(() => {})
-  }, [])
+  }, [initialProvider])
   const page = pages[index]
   const changePage = (fields: Partial<PageDraft>) =>
     setPages(
@@ -355,6 +350,8 @@ export function Review({
         profile,
         day,
         log: append || updated.length === 0 ? todaysLog : {},
+        history: current.demo || sample ? {} : current.history,
+        approved: current.demo || sample ? [] : append || updated.length === 0 ? current.approved : [],
         prescriptions: nextPrescriptions,
         reports: [...prevReports, ...newReports],
         doctors: prevDoctors,

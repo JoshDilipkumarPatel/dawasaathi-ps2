@@ -657,20 +657,33 @@ export function checkSafety(
     [/\bsulfa\b|\bsulfon/i, ['sulfamethoxazole', 'cotrimoxazole', 'glimepiride']],
     [/\bnsaid\b|\baspirin\b/i, [...nsaids, 'aspirin']],
   ]
+  const seenAllergyIds = new Set<string>()
   for (const rawAllergy of profile.allergies ?? []) {
     const cleanAllergy = rawAllergy.trim()
     if (!cleanAllergy) continue
     const term = cleanAllergy.toLowerCase()
-    const classSalts = allergyClasses.filter(([re]) => re.test(term)).flatMap(([, list]) => list)
+    const norm = key(cleanAllergy)
+    const classSalts = allergyClasses
+      .filter(([re]) => re.test(term) || re.test(norm))
+      .flatMap(([, list]) => list)
     const matched = medicines.filter((m) =>
       m.brand.salts.some((s) => {
         const k = key(s.name)
-        return k.includes(term) || term.includes(k) || classSalts.includes(k)
+        return (
+          k.includes(term) ||
+          term.includes(k) ||
+          k.includes(norm) ||
+          norm.includes(k) ||
+          classSalts.includes(k)
+        )
       }),
     )
     if (matched.length) {
+      const fid = 'allergy-' + norm.replace(/[^a-z0-9]+/g, '-')
+      if (seenAllergyIds.has(fid)) continue
+      seenAllergyIds.add(fid)
       findings.push({
-        id: 'allergy-' + term.replace(/[^a-z0-9]+/g, '-'),
+        id: fid,
         kind: 'profile',
         severity: 'high',
         medicineIds: ids(matched),

@@ -16,6 +16,7 @@ import {
   spokenReport,
   timeOfDay,
   today,
+  validateBackup,
 } from '../src/model.ts'
 import { matchBrand, searchCatalog } from '../src/catalog.ts'
 import { parseLine } from '../src/ocr.ts'
@@ -236,4 +237,10 @@ test('schedule skips false alarms for slots earlier than added time, shows next 
   const noLog = archiveDay({ ...s, log: undefined as never }, '2026-12-17')
   assert.deepEqual(noLog.log, {})
   assert.match(spokenReport(snapshot(s)), /चेतावनियाँ/)
+
+  // Backup validation rejects malformed JSON payloads and accepts well-formed snapshots.
+  assert.equal(validateBackup({ profile: { name: 'Asha' }, prescriptions: [{}] }), null)
+  assert.equal(validateBackup({ profile: { name: 'Asha' }, prescriptions: [{ medicines: [{ dose: 0 }] }] }), null)
+  const okBackup = validateBackup(s)
+  assert.ok(okBackup && okBackup.demo === false && okBackup.profile.name === s.profile.name)
 })
