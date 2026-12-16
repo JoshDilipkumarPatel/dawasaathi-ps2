@@ -1,0 +1,17 @@
+Handwritten line recognition
+
+PaddlePaddle en_PP-OCRv5_mobile_rec_onnx, Apache 2.0 (LICENSE.txt).
+https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx/tree/3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b
+
+english.onnx is the unmodified inference.onnx from that revision.
+SHA-256 b5f833dfc5d0eb71da397b4efa06ebeee9b431b690a47d6af40d77d8eabc557f
+inference.yml is the matching configuration. alphabet.json is derived from
+its PostProcess.character_dict by joining the ordered characters as a JSON
+string. The app adds the CTC blank and space classes at runtime.
+
+ONNX Runtime Web, Microsoft Corporation, MIT (ONNX-Runtime-LICENSE.txt).
+https://github.com/microsoft/onnxruntime
+
+This English line reader produces unverified drafts. It was not validated
+for clinical use or for recognition of Indian prescription handwriting.
+Always compare every field against the original image.

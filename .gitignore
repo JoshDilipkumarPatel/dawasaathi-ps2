@@ -1,0 +1,15 @@
+node_modules/
+dist/
+public/ocr/
+.env
+.env.*
+!.env.example
+test-results/
+tmp/
+.dawasaathi-vault.json
+*.log
+public/voice/
+
+.archify/
+.impeccable/
+DawaSaathi-PS2.zip

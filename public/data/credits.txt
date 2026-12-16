@@ -1,0 +1,26 @@
+Extended Indian brand index
+
+Compositions from medicinenutri.com (Satya Babu), version 5 November 2026
+https://medicinenutri.com/data/
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Cross-check against A-Z Medicine Dataset of India, Shudhanshu Singh, v1
+https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india
+Creative Commons Attribution-ShareAlike 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The modified data index is distributed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+The additional single.json candidate file is also distributed under CC BY-SA
+4.0. It uses the same A-Z source for individual brand entries. A second
+dataset does not corroborate those brand-to-ingredient links. It is filtered
+to plain, numerically labelled, single-ingredient oral products, with unit
+and pack checks and a compact ingredient lookup table.
+Changes include filtering to matching oral tablets and capsules, standardising
+names for comparison, splitting strengths into amounts and units, removing
+unneeded fields and converting the records to application JSON.
+
+The sources do not endorse this application. Entries can be outdated or
+incomplete. Check every ingredient, form and strength against the actual pack
+and consult a pharmacist about any discrepancy.
