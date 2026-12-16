@@ -4,6 +4,8 @@ A local Hindi and English prescription review prototype for Buildathon HealthTec
 
 ## Architecture
 
+> **Interactive Architecture & 3D Codebase Atlas (Live)**: [Interactive Architecture Diagram](https://joshdilipkumarpatel.github.io/dawasaathi-ps2/) · [3D Atlas & Radial Dependency Map](https://joshdilipkumarpatel.github.io/dawasaathi-ps2/atlas.html) · [Pitch Deck](https://joshdilipkumarpatel.github.io/dawasaathi-ps2/pitch-deck.html)
+
 ![DawaSaathi Architecture](docs/architecture.svg)
 
 - **Interactive diagram:** [docs/architecture.html](docs/architecture.html) (click components for source responsibilities, live flow toggle, zoom, and light/dark themes).
