@@ -1,7 +1,8 @@
 # DawaSaathi — Master Pitch Deck (Buildathon HealthTech PS-2)
 
 > **10-slide Finale Deck + 5-Minute Live Demo Script + Rapid-Fire Jury Q&A**
-> Live GitHub: https://github.com/JoshDilipkumarPatel/dawasaathi-ps2
+> Live App: https://dawasaathi-ps2.vercel.app/
+> GitHub: https://github.com/JoshDilipkumarPatel/dawasaathi-ps2
 
 ---
 

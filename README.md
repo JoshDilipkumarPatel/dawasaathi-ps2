@@ -6,6 +6,9 @@ A local Hindi and English prescription review prototype for Buildathon HealthTec
 
 ![DawaSaathi Architecture](docs/architecture.svg)
 
+- **Interactive diagram:** [docs/architecture.html](docs/architecture.html) (click components for source responsibilities, live flow toggle, zoom, and light/dark themes).
+- **Live deployment:** https://dawasaathi-ps2.vercel.app/ *(note: `/api/*` caregiver relay & external lookups require the Node backend `server/start.mjs`; on-device OCR, safety checks, schedule, and Hindi voice run 100% client-side).*
+
 All OCR, clinical salt/limit/allergy checks, IST scheduling, and Hindi neural voice synthesis run locally in the browser; only stripped AES-GCM ciphertext (`<= 180 KB`, decryption key in URL `#fragment`) or opt-in SSRF-guarded lookups touch the Node server.
 
 ## PS-2 Must-Haves & Stretch Goals
